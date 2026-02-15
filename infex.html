@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RH Store Pro</title>
+
+<style>
+body{margin:0;font-family:Arial;background:#0b0b0b;color:white}
+header{background:#070707;padding:15px 25px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid red}
+.logo{color:red;font-size:22px;font-weight:bold}
+nav button{margin-left:10px;background:red;border:none;color:white;padding:6px 12px;cursor:pointer}
+
+.hero{background:#111;padding:70px;text-align:center}
+.hero h1{color:red;margin:0;font-size:40px}
+
+.container{display:flex;padding:20px;gap:20px}
+
+.grid{flex:3;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px}
+
+.card{background:#111;padding:15px;border:1px solid #333;text-align:center}
+.card img{width:100%;height:170px;object-fit:cover}
+.card button{margin-top:10px;background:red;border:none;color:white;padding:8px 15px;cursor:pointer}
+
+.cart{flex:1;background:#0d0d0d;border:2px solid red;padding:15px}
+.cart h3{color:red;text-align:center}
+
+.item{display:flex;justify-content:space-between;margin:8px 0}
+.total{margin-top:10px;font-weight:bold}
+.checkout{width:100%;margin-top:10px;padding:10px;background:red;border:none;color:white;cursor:pointer}
+
+.panel{
+position:fixed;
+top:0;right:-400px;
+width:400px;height:100%;
+background:#111;
+padding:20px;
+transition:.4s;
+overflow:auto;
+border-left:3px solid red;
+}
+.panel.open{right:0}
+
+input,select{
+width:100%;
+margin:5px 0;
+padding:8px;
+background:#000;
+border:1px solid #333;
+color:white;
+}
+
+.adminBox{border-top:1px solid #333;margin-top:15px;padding-top:15px}
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="logo">RH STORE</div>
+<nav>
+<button onclick="togglePanel()">Conta</button>
+</nav>
+</header>
+
+<section class="hero">
+<h1>ESTILO E ATITUDE</h1>
+<p>Loja Profissional Streetwear</p>
+</section>
+
+<div class="container">
+
+<div class="grid" id="produtos"></div>
+
+<div class="cart">
+<h3>Carrinho</h3>
+<div id="cart"></div>
+<div class="total">Total R$ <span id="total">0</span></div>
+<button class="checkout" onclick="checkout()">Finalizar</button>
+</div>
+
+</div>
+
+<!-- PAINEL LOGIN / ADMIN -->
+<div class="panel" id="panel">
+
+<h2>Conta</h2>
+
+<div id="authArea"></div>
+
+<div id="adminArea" style="display:none" class="adminBox">
+<h3>Painel Admin</h3>
+
+<input id="pNome" placeholder="Nome produto">
+<input id="pPreco" placeholder="Preço">
+<input id="pImg" placeholder="URL imagem">
+
+<button onclick="addProduto()">Adicionar Produto</button>
+
+<h4>Pedidos</h4>
+<div id="orders"></div>
+
+</div>
+
+</div>
+
+<script>
+/* STORAGE */
+let produtos=JSON.parse(localStorage.getItem("produtos"))||[
+{nome:"Blusa Oversized",preco:149,img:"https://picsum.photos/300?1"},
+{nome:"Moletom Heavy",preco:299,img:"https://picsum.photos/300?2"},
+{nome:"Boné Snapback",preco:99,img:"https://picsum.photos/300?3"}
+]
+
+let cart=JSON.parse(localStorage.getItem("cart"))||[]
+let users=JSON.parse(localStorage.getItem("users"))||[]
+let pedidos=JSON.parse(localStorage.getItem("pedidos"))||[]
+let user=JSON.parse(localStorage.getItem("logado"))
+
+/* PRODUTOS */
+function renderProdutos(){
+produtosDiv.innerHTML=""
+produtos.forEach((p,i)=>{
+produtosDiv.innerHTML+=`
+<div class="card">
+<img src="${p.img}">
+<h4>${p.nome}</h4>
+<p>R$ ${p.preco}</p>
+<button onclick="addCart(${i})">Adicionar</button>
+${user?.admin?`<button onclick="delProd(${i})">Excluir</button>`:""}
+</div>`
+})
+}
+
+/* CARRINHO */
+function addCart(i){
+cart.push(produtos[i])
+save()
+renderCart()
+}
+
+function renderCart(){
+cartDiv.innerHTML=""
+let total=0
+cart.forEach((p,i)=>{
+total+=p.preco
+cartDiv.innerHTML+=`
+<div class="item">
+${p.nome}
+<button onclick="remCart(${i})">X</button>
+</div>`
+})
+totalSpan.innerText=total.toFixed(2)
+}
+
+function remCart(i){
+cart.splice(i,1)
+save()
+renderCart()
+}
+
+/* CHECKOUT */
+function checkout(){
+if(!user)return alert("Faça login")
+if(cart.length==0)return alert("Carrinho vazio")
+
+pedidos.push({user:user.nome,itens:cart,total:totalSpan.innerText})
+cart=[]
+save()
+alert("Pagamento aprovado ✅")
+renderCart()
+}
+
+/* AUTH */
+function renderAuth(){
+if(!user){
+authArea.innerHTML=`
+<input id="nome" placeholder="Usuário">
+<input id="senha" type="password" placeholder="Senha">
+<button onclick="login()">Login</button>
+<button onclick="cadastro()">Cadastrar</button>`
+adminArea.style.display="none"
+}else{
+authArea.innerHTML=`
+<p>Logado como <b>${user.nome}</b></p>
+<button onclick="logout()">Sair</button>`
+if(user.admin){
+adminArea.style.display="block"
+renderPedidos()
+}else adminArea.style.display="none"
+}
+}
+
+function cadastro(){
+users.push({nome:nome.value,senha:senha.value,admin:false})
+save()
+alert("Conta criada")
+}
+
+function login(){
+let u=users.find(x=>x.nome==nome.value&&x.senha==senha.value)
+if(!u)return alert("Erro login")
+user=u
+save()
+renderAuth()
+renderProdutos()
+}
+
+function logout(){
+user=null
+save()
+renderAuth()
+renderProdutos()
+}
+
+/* ADMIN */
+function addProduto(){
+produtos.push({
+nome:pNome.value,
+preco:Number(pPreco.value),
+img:pImg.value
+})
+save()
+renderProdutos()
+}
+
+function delProd(i){
+produtos.splice(i,1)
+save()
+renderProdutos()
+}
+
+function renderPedidos(){
+orders.innerHTML=""
+pedidos.forEach(p=>{
+orders.innerHTML+=`<p>${p.user} — R$${p.total}</p>`
+})
+}
+
+/* UTILS */
+function save(){
+localStorage.setItem("produtos",JSON.stringify(produtos))
+localStorage.setItem("cart",JSON.stringify(cart))
+localStorage.setItem("users",JSON.stringify(users))
+localStorage.setItem("pedidos",JSON.stringify(pedidos))
+localStorage.setItem("logado",JSON.stringify(user))
+}
+
+function togglePanel(){
+panel.classList.toggle("open")
+}
+
+/* INIT */
+const produtosDiv=document.getElementById("produtos")
+const cartDiv=document.getElementById("cart")
+const totalSpan=document.getElementById("total")
+
+renderProdutos()
+renderCart()
+renderAuth()
+</script>
+
+</body>
+</html>
